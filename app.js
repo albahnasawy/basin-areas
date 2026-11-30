@@ -80,11 +80,15 @@
   }
 
   /* ---------- association select ---------- */
+  // توحيد الحروف العربية في البحث: الهمزات ← ا، التاء المربوطة ← ه، الألف المقصورة ← ي، وحذف التشكيل
+  function normAr(s) {
+    return String(s || "").replace(/[\u064B-\u065F\u0670\u0640]/g, "").replace(/[أإآٱ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي").trim();
+  }
   function fillSelect(filter) {
-    var q = (filter || "").trim();
+    var q = normAr(filter);
     assocSelect.innerHTML = '<option value="">— اختار الجمعية —</option>';
     ASSOCIATIONS.forEach(function (a) {
-      if (q && a.name.indexOf(q) === -1 && a.code.indexOf(q) === -1) return;
+      if (q && normAr(a.name).indexOf(q) === -1 && a.code.indexOf(q) === -1) return;
       var o = document.createElement("option");
       o.value = a.code;
       o.textContent = a.name + "  (" + a.code + ")";
