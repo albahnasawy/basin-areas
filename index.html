@@ -68,6 +68,16 @@
 
   <!-- ============ ADMIN ============ -->
   <section id="view-admin" class="view hidden">
+    <div id="admin-lock" class="card">
+      <h2>صفحة الأدمن مقفولة بكلمة سر</h2>
+      <p>اكتب كلمة سر الأدمن عشان تشوف الجمعيات اللي أدخلت واللي ما أدخلتش، وتنزّل ملف الإكسيل.</p>
+      <label class="field-label" for="admin-password">كلمة سر الأدمن</label>
+      <input id="admin-password" type="password" placeholder="كلمة السر" autocomplete="current-password" />
+      <button id="unlock-btn" class="btn-primary" type="button" style="margin-top:14px">فتح صفحة الأدمن</button>
+      <p id="unlock-msg" class="save-msg" role="status"></p>
+    </div>
+
+    <div id="admin-content" class="hidden">
     <div class="card">
       <div class="admin-stats">
         <div class="stat"><strong id="stat-done">–</strong><span>جمعية أدخلت</span></div>
@@ -91,6 +101,8 @@
 
     <div id="admin-list"></div>
     <p id="admin-msg" class="save-msg" role="status"></p>
+    <button id="lock-btn" class="btn-secondary" type="button">قفل صفحة الأدمن</button>
+    </div>
   </section>
 </main>
 
