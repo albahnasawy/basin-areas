@@ -41,12 +41,19 @@
       </select>
       <p id="assoc-meta" class="meta"></p>
 
-      <label class="field-label" for="president">اسم رئيس الجمعية <span class="req">*</span></label>
-      <input id="president" type="text" placeholder="مثال: أحمد محمد علي" autocomplete="name" />
-      <p class="meta">نفس الاسم ممكن يتكرر لأكتر من جمعية، مفيش مشكلة.</p>
+      <div id="president-field">
+        <label class="field-label" for="president">اسم رئيس الجمعية <span class="req">*</span></label>
+        <input id="president" type="text" placeholder="مثال: أحمد محمد علي" autocomplete="name" />
+        <p class="meta">نفس الاسم ممكن يتكرر لأكتر من جمعية، مفيش مشكلة.</p>
+      </div>
     </div>
 
-    <div id="already-banner" class="card banner hidden"></div>
+    <div id="locked-card" class="card banner hidden">
+      <h2>تم إدخال بيانات هذه الجمعية بالفعل</h2>
+      <p>أدخلت بواسطة <strong id="locked-president"></strong> بتاريخ <strong id="locked-date"></strong>.</p>
+      <p>لا يمكن تعديل البيانات من هنا. لو فيه تعديل مطلوب، اطلب إعادة فتح الإدخال من الإدارة.</p>
+      <a id="reopen-link" class="btn-primary" href="#" target="_blank" rel="noopener">طلب إعادة فتح الإدخال للتعديل</a>
+    </div>
 
     <div id="basins-wrap" class="hidden">
       <div class="summary card">
@@ -61,9 +68,8 @@
       </div>
       <div id="basins-list"></div>
       <button id="save-btn" class="btn-primary" type="button">حفظ بيانات الجمعية</button>
-      <p id="save-msg" class="save-msg" role="status"></p>
-      <p class="meta center">الحفظ بيستبدل أي بيانات سابقة لنفس الجمعية بآخر إدخال.</p>
     </div>
+    <p id="save-msg" class="save-msg" role="status"></p>
   </section>
 
   <!-- ============ ADMIN ============ -->
