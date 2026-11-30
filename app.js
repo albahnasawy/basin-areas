@@ -146,9 +146,9 @@
       div.innerHTML =
         '<div class="basin-head"><span class="basin-name"></span><span class="basin-code"></span></div>' +
         '<div class="units">' +
-        '<div class="unit"><label>فدان</label><input type="number" inputmode="numeric" min="0" step="1" data-code="' + b.code + '" data-unit="f" value="' + (v.f || "") + '" placeholder="0" /></div>' +
-        '<div class="unit"><label>قيراط</label><input type="number" inputmode="numeric" min="0" step="1" data-code="' + b.code + '" data-unit="q" value="' + (v.q || "") + '" placeholder="0" /></div>' +
         '<div class="unit"><label>سهم</label><input type="number" inputmode="numeric" min="0" step="1" data-code="' + b.code + '" data-unit="s" value="' + (v.s || "") + '" placeholder="0" /></div>' +
+        '<div class="unit"><label>قيراط</label><input type="number" inputmode="numeric" min="0" step="1" data-code="' + b.code + '" data-unit="q" value="' + (v.q || "") + '" placeholder="0" /></div>' +
+        '<div class="unit"><label>فدان</label><input type="number" inputmode="numeric" min="0" step="1" data-code="' + b.code + '" data-unit="f" value="' + (v.f || "") + '" placeholder="0" /></div>' +
         '</div>';
       div.querySelector(".basin-name").textContent = b.name;
       div.querySelector(".basin-code").textContent = "كود الحوض: " + b.code;
