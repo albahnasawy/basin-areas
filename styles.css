@@ -87,6 +87,12 @@ input:focus,select:focus{outline:3px solid rgba(23,114,69,.25);border-color:var(
 .stat strong{display:block;font-size:24px;color:var(--green-dark)}
 .stat span{font-size:14px;color:var(--muted)}
 .export-card h2{margin:0 0 8px;font-size:19px}
+#admin-lock h2{margin:0 0 8px;font-size:19px}
+#admin-lock p{margin:0 0 10px}
+input[type="password"]{
+  width:100%;min-height:52px;padding:10px 14px;font-family:inherit;font-size:17px;
+  border:1.5px solid var(--border);border-radius:12px;background:#fff;color:var(--text);
+}
 .export-card p{margin:0 0 10px}
 .check{display:flex;gap:10px;align-items:flex-start;font-weight:600;cursor:pointer;margin:6px 0}
 .check input{width:24px;height:24px;accent-color:var(--green);flex-shrink:0;margin-top:2px}
