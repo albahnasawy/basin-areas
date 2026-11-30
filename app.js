@@ -20,7 +20,9 @@
       basinsWrap = $("basins-wrap"), basinsList = $("basins-list"),
       filledCountEl = $("filled-count"), assocTotalEl = $("assoc-total"),
       saveBtn = $("save-btn"), saveMsg = $("save-msg"),
-      alreadyBanner = $("already-banner");
+      presidentField = $("president-field"),
+      lockedCard = $("locked-card"), lockedPresident = $("locked-president"),
+      lockedDate = $("locked-date"), reopenLink = $("reopen-link");
 
   var currentAssoc = null;      // association object
   var values = {};              // basinCode -> {f,q,s}
@@ -101,13 +103,16 @@
     if (!currentAssoc) {
       assocMeta.textContent = "";
       basinsWrap.classList.add("hidden");
-      alreadyBanner.classList.add("hidden");
+      lockedCard.classList.add("hidden");
+      presidentField.classList.remove("hidden");
       return;
     }
     assocMeta.textContent = "كود الجمعية: " + currentAssoc.code + " — عدد الأحواض: " + currentAssoc.basins.length;
+    lockedCard.classList.add("hidden");
+    presidentField.classList.remove("hidden");
     renderBasins();
     basinsWrap.classList.remove("hidden");
-    // لو الجمعية دي أدخلت قبل كده، حمّل بياناتها
+    // لو الجمعية دي أدخلت قبل كده، اقفل الفورم واعرض إشعار بس
     loadExisting(currentAssoc.code);
   });
 
@@ -116,16 +121,17 @@
       headers: supabaseHeaders()
     }).then(function (r) { return r.json(); })
     .then(function (rows) {
-      if (!rows || !rows.length) { alreadyBanner.classList.add("hidden"); return; }
+      if (!rows || !rows.length) { lockedCard.classList.add("hidden"); return; }
       existingSubmission = rows[0];
-      var basins = existingSubmission.basins || [];
-      basins.forEach(function (b) { values[b.code] = normalize({ f: b.f, q: b.q, s: b.s }); });
-      presidentInput.value = existingSubmission.president_name || "";
-      alreadyBanner.innerHTML = "هذه الجمعية أدخلت بياناتها من قبل بواسطة <strong>" +
-        escapeHtml(existingSubmission.president_name || "") + "</strong> بتاريخ <strong>" +
-        fmtDate(existingSubmission.updated_at) + "</strong> — يمكنك تعديل أي مساحة ثم الحفظ، وسيتم استبدال البيانات القديمة.";
-      alreadyBanner.classList.remove("hidden");
-      renderBasins();
+      // قفل: لا قيم ولا تعديل — إشعار بالمدخِل والتاريخ فقط + زر طلب إعادة فتح
+      lockedPresident.textContent = existingSubmission.president_name || "";
+      lockedDate.textContent = fmtDate(existingSubmission.updated_at);
+      var msg = "طلب إعادة فتح إدخال بيانات جمعية " + currentAssoc.name + " (كود " + currentAssoc.code + ") للتعديل." +
+        (existingSubmission.president_name ? " رئيس الجمعية: " + existingSubmission.president_name + "." : "");
+      reopenLink.href = "https://wa.me/201000823808?text=" + encodeURIComponent(msg);
+      presidentField.classList.add("hidden");
+      basinsWrap.classList.add("hidden");
+      lockedCard.classList.remove("hidden");
     })
     .catch(function () { /* لو الجدول لسه ما اتعملش، الفورم يشتغل عادي والخطأ يظهر عند الحفظ */ });
   }
@@ -198,6 +204,7 @@
   /* ---------- save ---------- */
   saveBtn.addEventListener("click", function () {
     if (!currentAssoc) { setMsg(saveMsg, "اختار الجمعية أولًا.", "err"); return; }
+    if (existingSubmission) { setMsg(saveMsg, "تم إدخال بيانات هذه الجمعية بالفعل — اطلب إعادة الفتح من الإدارة للتعديل.", "err"); return; }
     var president = presidentInput.value.trim();
     if (!president) {
       setMsg(saveMsg, "اكتب اسم رئيس الجمعية قبل الحفظ.", "err");
@@ -234,9 +241,15 @@
     }).then(function () {
       submissionsCache = null;
       setMsg(saveMsg, "تم حفظ بيانات جمعية " + currentAssoc.name + " بنجاح — " + filled + " حوض معبأ من " + currentAssoc.basins.length + ".", "ok");
-      alreadyBanner.innerHTML = "آخر إدخال لهذه الجمعية بواسطة <strong>" + escapeHtml(president) +
-        "</strong> بتاريخ <strong>" + fmtDate(new Date().toISOString()) + "</strong>.";
-      alreadyBanner.classList.remove("hidden");
+      // بعد الحفظ مباشرة الجمعية بتتقفل: إشعار بالمدخِل والتاريخ + زر طلب إعادة فتح
+      existingSubmission = { president_name: president, updated_at: payload.updated_at };
+      lockedPresident.textContent = president;
+      lockedDate.textContent = fmtDate(payload.updated_at);
+      reopenLink.href = "https://wa.me/201000823808?text=" + encodeURIComponent(
+        "طلب إعادة فتح إدخال بيانات جمعية " + currentAssoc.name + " (كود " + currentAssoc.code + ") للتعديل. رئيس الجمعية: " + president + ".");
+      presidentField.classList.add("hidden");
+      basinsWrap.classList.add("hidden");
+      lockedCard.classList.remove("hidden");
     }).catch(function (err) {
       var msg = "تعذّر الحفظ. ";
       if (String(err.message || "").indexOf("42P01") !== -1 || String(err.message || "").indexOf("404") !== -1) {
@@ -342,8 +355,17 @@
       var div = document.createElement("div");
       div.className = "admin-item";
       if (sub) {
+        var filledHtml = (sub.basins || []).filter(function (b) {
+          var v = normalize({ f: b.f, q: b.q, s: b.s });
+          return (v.f + v.q + v.s) > 0;
+        }).map(function (b) {
+          var v = normalize({ f: b.f, q: b.q, s: b.s });
+          return '<div class="bv-row"><span>' + escapeHtml(b.name || "") + '</span><strong>' +
+            v.f + ' فدان، ' + v.q + ' قيراط، ' + v.s + ' سهم</strong></div>';
+        }).join("");
         div.innerHTML = '<div class="row1"><span class="name"></span><span class="badge done">أدخلت ✓</span></div>' +
-          '<p class="detail">رئيس الجمعية: <strong></strong> &nbsp;•&nbsp; التاريخ: <strong>' + fmtDate(sub.updated_at) + '</strong><br>الأحواض المعبأة: <strong>' + (sub.filled_count || 0) + ' / ' + a.basins.length + '</strong></p>';
+          '<p class="detail">رئيس الجمعية: <strong></strong> &nbsp;•&nbsp; التاريخ: <strong>' + fmtDate(sub.updated_at) + '</strong><br>الأحواض المعبأة: <strong>' + (sub.filled_count || 0) + ' / ' + a.basins.length + '</strong></p>' +
+          (filledHtml ? '<details class="basin-values"><summary>عرض المساحات المدخلة</summary>' + filledHtml + '</details>' : "");
         div.querySelector(".name").textContent = a.name;
         div.querySelectorAll(".detail strong")[0].textContent = sub.president_name || "";
         doneList.appendChild(div);
