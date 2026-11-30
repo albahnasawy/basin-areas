@@ -65,7 +65,7 @@
 
   /* ---------- tabs ---------- */
   $("tab-form").addEventListener("click", function () { showView("form"); });
-  $("tab-admin").addEventListener("click", function () { showView("admin"); loadAdmin(); });
+  $("tab-admin").addEventListener("click", function () { showView("admin"); gateAdmin(); });
   function showView(which) {
     var isForm = which === "form";
     $("view-form").classList.toggle("hidden", !isForm);
@@ -246,6 +246,56 @@
       }
       setMsg(saveMsg, msg, "err");
     }).finally(function () { saveBtn.disabled = false; });
+  });
+
+  /* ---------- admin lock ---------- */
+  var adminUnlocked = false;
+  try { adminUnlocked = sessionStorage.getItem("basin_admin") === "1"; } catch (e) {}
+
+  function gateAdmin() {
+    var locked = !adminUnlocked;
+    $("admin-lock").classList.toggle("hidden", !locked);
+    $("admin-content").classList.toggle("hidden", locked);
+    if (!locked) loadAdmin();
+  }
+
+  $("unlock-btn").addEventListener("click", function () {
+    var pw = $("admin-password").value;
+    if (!pw) { setMsg($("unlock-msg"), "اكتب كلمة السر الأول.", "err"); return; }
+    var btn = $("unlock-btn");
+    btn.disabled = true;
+    setMsg($("unlock-msg"), "جارٍ التحقق…", "");
+    fetch("/api/admin-auth", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ password: pw })
+    }).then(function (r) {
+      if (r.status === 200) {
+        adminUnlocked = true;
+        try { sessionStorage.setItem("basin_admin", "1"); } catch (e) {}
+        $("admin-password").value = "";
+        setMsg($("unlock-msg"), "", "");
+        gateAdmin();
+      } else if (r.status === 401) {
+        setMsg($("unlock-msg"), "كلمة السر غلط — حاول تاني.", "err");
+      } else if (r.status === 503) {
+        setMsg($("unlock-msg"), "كلمة سر الأدمن لسه ما اتظبطتش في Vercel — ضيف ADMIN_PASSWORD من الإعدادات.", "err");
+      } else if (r.status === 429) {
+        setMsg($("unlock-msg"), "محاولات كتير غلط — استنى دقيقة وحاول تاني.", "err");
+      } else {
+        setMsg($("unlock-msg"), "تعذّر التحقق — تأكد من الاتصال وحاول تاني.", "err");
+      }
+    }).catch(function () {
+      setMsg($("unlock-msg"), "تعذّر التحقق — تأكد من الاتصال وحاول تاني.", "err");
+    }).finally(function () { btn.disabled = false; });
+  });
+  $("admin-password").addEventListener("keydown", function (e) {
+    if (e.key === "Enter") $("unlock-btn").click();
+  });
+  $("lock-btn").addEventListener("click", function () {
+    adminUnlocked = false;
+    try { sessionStorage.removeItem("basin_admin"); } catch (e) {}
+    gateAdmin();
   });
 
   /* ---------- admin ---------- */
