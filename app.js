@@ -275,7 +275,10 @@
     var map = {};
     rows.forEach(function (r) { map[r.assoc_code] = r; });
     var done = 0, basinsFilled = 0;
-    rows.forEach(function (r) { done++; basinsFilled += (r.filled_count || 0); });
+    ASSOCIATIONS.forEach(function (a) {
+      var sub = map[a.code];
+      if (sub) { done++; basinsFilled += (sub.filled_count || 0); }
+    });
     $("stat-done").textContent = done + " / 68";
     $("stat-pending").textContent = (68 - done);
     $("stat-basins").textContent = basinsFilled + " / 1088";
