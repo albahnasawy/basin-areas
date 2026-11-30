@@ -1,0 +1,372 @@
+/* بيان مساحات الأحواض — الإدارة الزراعية بالمنصورة
+   تخزين البيانات: Supabase (مشروع Right Advisor الحالي) — جدول basin_submissions
+   المفتاح المستخدم هنا هو المفتاح العام (publishable) المنشور أصلًا في ريبو الدليل،
+   وليس مفتاح الخدمة. جدول البيانات محمي بـ RLS: إدخال وقراءة وتحديث فقط. */
+(function () {
+  "use strict";
+
+  var SUPABASE_URL = "https://zvwfxkniyfvzwpomhcow.supabase.co";
+  var SUPABASE_KEY = "sb_publishable_HfRZdE830-8ezv4B2rqmmw_1_kzh7yc";
+  var TABLE = "basin_submissions";
+  var EXCELJS_CDN = "https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js";
+
+  var ASSOCIATIONS = window.ASSOCIATIONS || [];
+  var byCode = {};
+  ASSOCIATIONS.forEach(function (a) { byCode[a.code] = a; });
+
+  var $ = function (id) { return document.getElementById(id); };
+  var assocSelect = $("assoc-select"), assocSearch = $("assoc-search"),
+      assocMeta = $("assoc-meta"), presidentInput = $("president"),
+      basinsWrap = $("basins-wrap"), basinsList = $("basins-list"),
+      filledCountEl = $("filled-count"), assocTotalEl = $("assoc-total"),
+      saveBtn = $("save-btn"), saveMsg = $("save-msg"),
+      alreadyBanner = $("already-banner");
+
+  var currentAssoc = null;      // association object
+  var values = {};              // basinCode -> {f,q,s}
+  var existingSubmission = null;
+  var submissionsCache = null;  // array or null when not loaded / failed
+
+  /* ---------- helpers ---------- */
+  function num(v) {
+    var n = parseInt(v, 10);
+    return isNaN(n) || n < 0 ? 0 : n;
+  }
+  // 24 سهم = 1 قيراط ، 24 قيراط = 1 فدان
+  function normalize(v) {
+    var s = num(v.s), q = num(v.q), f = num(v.f);
+    q += Math.floor(s / 24); s = s % 24;
+    f += Math.floor(q / 24); q = q % 24;
+    return { f: f, q: q, s: s };
+  }
+  function fmtTotal(f, q, s) {
+    return f + " فدان، " + q + " قيراط، " + s + " سهم";
+  }
+  function fmtDate(iso) {
+    try {
+      return new Intl.DateTimeFormat("ar-EG", {
+        dateStyle: "medium", timeStyle: "short", timeZone: "Africa/Cairo"
+      }).format(new Date(iso));
+    } catch (e) { return iso || ""; }
+  }
+  function setMsg(el, text, kind) {
+    el.textContent = text || "";
+    el.className = "save-msg" + (kind ? " " + kind : "");
+  }
+  function supabaseHeaders(extra) {
+    var h = {
+      "apikey": SUPABASE_KEY,
+      "Authorization": "Bearer " + SUPABASE_KEY,
+      "Content-Type": "application/json"
+    };
+    if (extra) Object.keys(extra).forEach(function (k) { h[k] = extra[k]; });
+    return h;
+  }
+
+  /* ---------- tabs ---------- */
+  $("tab-form").addEventListener("click", function () { showView("form"); });
+  $("tab-admin").addEventListener("click", function () { showView("admin"); loadAdmin(); });
+  function showView(which) {
+    var isForm = which === "form";
+    $("view-form").classList.toggle("hidden", !isForm);
+    $("view-admin").classList.toggle("hidden", isForm);
+    $("tab-form").classList.toggle("active", isForm);
+    $("tab-admin").classList.toggle("active", !isForm);
+    $("tab-form").setAttribute("aria-selected", isForm ? "true" : "false");
+    $("tab-admin").setAttribute("aria-selected", !isForm ? "true" : "false");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  /* ---------- association select ---------- */
+  function fillSelect(filter) {
+    var q = (filter || "").trim();
+    assocSelect.innerHTML = '<option value="">— اختار الجمعية —</option>';
+    ASSOCIATIONS.forEach(function (a) {
+      if (q && a.name.indexOf(q) === -1 && a.code.indexOf(q) === -1) return;
+      var o = document.createElement("option");
+      o.value = a.code;
+      o.textContent = a.name + "  (" + a.code + ")";
+      assocSelect.appendChild(o);
+    });
+    if (currentAssoc) assocSelect.value = currentAssoc.code;
+  }
+  fillSelect("");
+  assocSearch.addEventListener("input", function () { fillSelect(assocSearch.value); });
+
+  assocSelect.addEventListener("change", function () {
+    var code = assocSelect.value;
+    currentAssoc = code ? byCode[code] : null;
+    existingSubmission = null;
+    values = {};
+    if (!currentAssoc) {
+      assocMeta.textContent = "";
+      basinsWrap.classList.add("hidden");
+      alreadyBanner.classList.add("hidden");
+      return;
+    }
+    assocMeta.textContent = "كود الجمعية: " + currentAssoc.code + " — عدد الأحواض: " + currentAssoc.basins.length;
+    renderBasins();
+    basinsWrap.classList.remove("hidden");
+    // لو الجمعية دي أدخلت قبل كده، حمّل بياناتها
+    loadExisting(currentAssoc.code);
+  });
+
+  function loadExisting(code) {
+    fetch(SUPABASE_URL + "/rest/v1/" + TABLE + "?select=*&assoc_code=eq." + encodeURIComponent(code), {
+      headers: supabaseHeaders()
+    }).then(function (r) { return r.json(); })
+    .then(function (rows) {
+      if (!rows || !rows.length) { alreadyBanner.classList.add("hidden"); return; }
+      existingSubmission = rows[0];
+      var basins = existingSubmission.basins || [];
+      basins.forEach(function (b) { values[b.code] = normalize({ f: b.f, q: b.q, s: b.s }); });
+      presidentInput.value = existingSubmission.president_name || "";
+      alreadyBanner.innerHTML = "هذه الجمعية أدخلت بياناتها من قبل بواسطة <strong>" +
+        escapeHtml(existingSubmission.president_name || "") + "</strong> بتاريخ <strong>" +
+        fmtDate(existingSubmission.updated_at) + "</strong> — يمكنك تعديل أي مساحة ثم الحفظ، وسيتم استبدال البيانات القديمة.";
+      alreadyBanner.classList.remove("hidden");
+      renderBasins();
+    })
+    .catch(function () { /* لو الجدول لسه ما اتعملش، الفورم يشتغل عادي والخطأ يظهر عند الحفظ */ });
+  }
+
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+
+  /* ---------- basins form ---------- */
+  function renderBasins() {
+    basinsList.innerHTML = "";
+    currentAssoc.basins.forEach(function (b) {
+      var v = values[b.code] || { f: 0, q: 0, s: 0 };
+      var div = document.createElement("div");
+      div.className = "basin";
+      div.innerHTML =
+        '<div class="basin-head"><span class="basin-name"></span><span class="basin-code"></span></div>' +
+        '<div class="units">' +
+        '<div class="unit"><label>فدان</label><input type="number" inputmode="numeric" min="0" step="1" data-code="' + b.code + '" data-unit="f" value="' + (v.f || "") + '" placeholder="0" /></div>' +
+        '<div class="unit"><label>قيراط</label><input type="number" inputmode="numeric" min="0" step="1" data-code="' + b.code + '" data-unit="q" value="' + (v.q || "") + '" placeholder="0" /></div>' +
+        '<div class="unit"><label>سهم</label><input type="number" inputmode="numeric" min="0" step="1" data-code="' + b.code + '" data-unit="s" value="' + (v.s || "") + '" placeholder="0" /></div>' +
+        '</div>';
+      div.querySelector(".basin-name").textContent = b.name;
+      div.querySelector(".basin-code").textContent = "كود الحوض: " + b.code;
+      basinsList.appendChild(div);
+    });
+    updateSummary();
+  }
+
+  basinsList.addEventListener("input", function (e) {
+    var t = e.target;
+    if (!t.dataset || !t.dataset.code) return;
+    var code = t.dataset.code, unit = t.dataset.unit;
+    values[code] = values[code] || { f: 0, q: 0, s: 0 };
+    values[code][unit] = num(t.value);
+    t.classList.toggle("filled", (values[code].f + values[code].q + values[code].s) > 0);
+    updateSummary();
+  });
+  // تحويل تلقائي عند مغادرة الخانة: 24 سهم ← 1 قيراط ، 24 قيراط ← 1 فدان
+  basinsList.addEventListener("change", function (e) {
+    var t = e.target;
+    if (!t.dataset || !t.dataset.code) return;
+    var v = normalize(values[t.dataset.code]);
+    values[t.dataset.code] = v;
+    var card = t.closest(".basin");
+    card.querySelector('[data-unit="f"]').value = v.f || "";
+    card.querySelector('[data-unit="q"]').value = v.q || "";
+    card.querySelector('[data-unit="s"]').value = v.s || "";
+    updateSummary();
+  });
+
+  function updateSummary() {
+    if (!currentAssoc) return;
+    var filled = 0, tf = 0, tq = 0, ts = 0, converted = false;
+    currentAssoc.basins.forEach(function (b) {
+      var raw = values[b.code] || { f: 0, q: 0, s: 0 };
+      var v = normalize(raw);
+      if (raw.s !== v.s || raw.q !== v.q) converted = true;
+      if (v.f + v.q + v.s > 0) filled++;
+      tf += v.f; tq += v.q; ts += v.s;
+    });
+    var total = normalize({ f: tf, q: tq, s: ts });
+    filledCountEl.textContent = filled + " / " + currentAssoc.basins.length;
+    assocTotalEl.textContent = fmtTotal(total.f, total.q, total.s);
+    return converted;
+  }
+
+  /* ---------- save ---------- */
+  saveBtn.addEventListener("click", function () {
+    if (!currentAssoc) { setMsg(saveMsg, "اختار الجمعية أولًا.", "err"); return; }
+    var president = presidentInput.value.trim();
+    if (!president) {
+      setMsg(saveMsg, "اكتب اسم رئيس الجمعية قبل الحفظ.", "err");
+      presidentInput.focus();
+      return;
+    }
+    var basins = [], filled = 0;
+    currentAssoc.basins.forEach(function (b) {
+      var v = normalize(values[b.code] || { f: 0, q: 0, s: 0 });
+      if (v.f + v.q + v.s > 0) filled++;
+      basins.push({ code: b.code, name: b.name, row: b.row, f: v.f, q: v.q, s: v.s });
+    });
+    if (filled === 0) {
+      setMsg(saveMsg, "املأ مساحة حوض واحد على الأقل قبل الحفظ.", "err");
+      return;
+    }
+    saveBtn.disabled = true;
+    setMsg(saveMsg, "جارٍ الحفظ…", "");
+    var payload = {
+      assoc_code: currentAssoc.code,
+      assoc_name: currentAssoc.name,
+      president_name: president,
+      basins: basins,
+      filled_count: filled,
+      updated_at: new Date().toISOString()
+    };
+    fetch(SUPABASE_URL + "/rest/v1/" + TABLE + "?on_conflict=assoc_code", {
+      method: "POST",
+      headers: supabaseHeaders({ "Prefer": "resolution=merge-duplicates,return=representation" }),
+      body: JSON.stringify(payload)
+    }).then(function (r) {
+      if (!r.ok) return r.text().then(function (t) { throw new Error(r.status + " " + t); });
+      return r.json();
+    }).then(function () {
+      submissionsCache = null;
+      setMsg(saveMsg, "تم حفظ بيانات جمعية " + currentAssoc.name + " بنجاح — " + filled + " حوض معبأ من " + currentAssoc.basins.length + ".", "ok");
+      alreadyBanner.innerHTML = "آخر إدخال لهذه الجمعية بواسطة <strong>" + escapeHtml(president) +
+        "</strong> بتاريخ <strong>" + fmtDate(new Date().toISOString()) + "</strong>.";
+      alreadyBanner.classList.remove("hidden");
+    }).catch(function (err) {
+      var msg = "تعذّر الحفظ. ";
+      if (String(err.message || "").indexOf("42P01") !== -1 || String(err.message || "").indexOf("404") !== -1) {
+        msg += "جدول البيانات لم يُنشأ بعد في Supabase — نفّذ ملف supabase.sql المرفق مع التطبيق ثم أعد المحاولة.";
+      } else {
+        msg += "تأكد من الاتصال بالإنترنت وحاول مرة أخرى.";
+      }
+      setMsg(saveMsg, msg, "err");
+    }).finally(function () { saveBtn.disabled = false; });
+  });
+
+  /* ---------- admin ---------- */
+  $("refresh-btn").addEventListener("click", function () { loadAdmin(true); });
+
+  function loadAdmin(force) {
+    if (!force && submissionsCache) { renderAdmin(submissionsCache); return; }
+    setMsg($("admin-msg"), "جارٍ تحميل البيانات…", "");
+    fetch(SUPABASE_URL + "/rest/v1/" + TABLE +
+      "?select=assoc_code,assoc_name,president_name,filled_count,updated_at,basins&order=updated_at.desc", {
+      headers: supabaseHeaders()
+    }).then(function (r) {
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      return r.json();
+    }).then(function (rows) {
+      submissionsCache = rows || [];
+      renderAdmin(submissionsCache);
+      setMsg($("admin-msg"), "", "");
+    }).catch(function () {
+      submissionsCache = [];
+      renderAdmin([]);
+      setMsg($("admin-msg"), "تعذّر تحميل البيانات — تأكد أن جدول basin_submissions موجود في Supabase (ملف supabase.sql)، وأن الاتصال بالإنترنت يعمل.", "err");
+    });
+  }
+
+  function renderAdmin(rows) {
+    var map = {};
+    rows.forEach(function (r) { map[r.assoc_code] = r; });
+    var done = 0, basinsFilled = 0;
+    rows.forEach(function (r) { done++; basinsFilled += (r.filled_count || 0); });
+    $("stat-done").textContent = done + " / 68";
+    $("stat-pending").textContent = (68 - done);
+    $("stat-basins").textContent = basinsFilled + " / 1088";
+
+    var list = $("admin-list");
+    list.innerHTML = "";
+    ASSOCIATIONS.forEach(function (a) {
+      var sub = map[a.code];
+      var div = document.createElement("div");
+      div.className = "admin-item";
+      var head = '<div class="row1"><span class="name"></span>' +
+        (sub ? '<span class="badge done">أدخلت ✓</span>' : '<span class="badge missing">لم تدخل بعد</span>') + "</div>";
+      var detail = sub
+        ? 'رئيس الجمعية: <strong></strong> &nbsp;•&nbsp; التاريخ: <strong>' + fmtDate(sub.updated_at) + '</strong><br>الأحواض المعبأة: <strong>' + (sub.filled_count || 0) + ' / ' + a.basins.length + '</strong>'
+        : 'عدد الأحواض: <strong>' + a.basins.length + '</strong> &nbsp;•&nbsp; كود الجمعية: <strong>' + a.code + '</strong>';
+      div.innerHTML = head + '<p class="detail">' + detail + "</p>";
+      div.querySelector(".name").textContent = a.name;
+      if (sub) div.querySelectorAll(".detail strong")[0].textContent = sub.president_name || "";
+      list.appendChild(div);
+    });
+  }
+
+  /* ---------- Excel export (same template, values only) ---------- */
+  $("export-btn").addEventListener("click", function () {
+    var btn = $("export-btn");
+    btn.disabled = true;
+    setMsg($("export-msg"), "جارٍ تجهيز ملف الإكسيل…", "");
+    var needTotal = $("total-toggle").checked;
+
+    function doExport(rows) {
+      loadExcelJs().then(function () {
+        if (!window.BASIN_TEMPLATE_B64) throw new Error("template");
+        var bin = atob(window.BASIN_TEMPLATE_B64);
+        var buf = new Uint8Array(bin.length);
+        for (var i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
+        return buf.buffer;
+      }).then(function (buf) {
+        return ExcelJS.Workbook ? new ExcelJS.Workbook().xlsx.load(buf) : null;
+      }).then(function (wb) {
+        var ws = wb.getWorksheet(1);
+        var totalS = 0, totalQ = 0, totalF = 0;
+        rows.forEach(function (sub) {
+          (sub.basins || []).forEach(function (b) {
+            var v = normalize({ f: b.f, q: b.q, s: b.s });
+            if (!b.row) return;
+            ws.getCell(b.row, 7).value = v.s || null; // س = سهم
+            ws.getCell(b.row, 8).value = v.q || null; // ط = قيراط
+            ws.getCell(b.row, 9).value = v.f || null; // ف = فدان
+            totalS += v.s; totalQ += v.q; totalF += v.f;
+          });
+        });
+        if (needTotal) {
+          var t = normalize({ f: totalF, q: totalQ, s: totalS });
+          ws.getCell(1097, 7).value = t.s || null;
+          ws.getCell(1097, 8).value = t.q || null;
+          ws.getCell(1097, 9).value = t.f || null;
+        }
+        return wb.xlsx.writeBuffer();
+      }).then(function (out) {
+        var blob = new Blob([out], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+        var a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = "بيان_الجمعيات_الزراعية_مساحات.xlsx";
+        document.body.appendChild(a);
+        a.click();
+        setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+        setMsg($("export-msg"), "تم تحميل ملف الإكسيل بنجاح.", "ok");
+      }).catch(function () {
+        setMsg($("export-msg"), "تعذّر تجهيز الملف — تأكد من الاتصال بالإنترنت وحاول مرة أخرى.", "err");
+      }).finally(function () { btn.disabled = false; });
+    }
+
+    if (submissionsCache && submissionsCache.length !== undefined) {
+      doExport(submissionsCache);
+    } else {
+      fetch(SUPABASE_URL + "/rest/v1/" + TABLE + "?select=assoc_code,basins&order=assoc_code", {
+        headers: supabaseHeaders()
+      }).then(function (r) { return r.json(); })
+      .then(function (rows) { submissionsCache = rows || []; doExport(submissionsCache); })
+      .catch(function () { setMsg($("export-msg"), "تعذّر تحميل البيانات من Supabase.", "err"); btn.disabled = false; });
+    }
+  });
+
+  function loadExcelJs() {
+    if (window.ExcelJS) return Promise.resolve();
+    return new Promise(function (resolve, reject) {
+      var s = document.createElement("script");
+      s.src = EXCELJS_CDN;
+      s.onload = resolve;
+      s.onerror = reject;
+      document.head.appendChild(s);
+    });
+  }
+})();

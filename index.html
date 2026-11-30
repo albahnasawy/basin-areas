@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<title>بيان مساحات الأحواض — الإدارة الزراعية بالمنصورة</title>
+<meta name="description" content="فورم تجميع بيانات مساحات الأحواض (فدان / قيراط / سهم) لجمعيات الإدارة الزراعية بالمنصورة — مديرية الزراعة بالدقهلية" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Readex+Pro:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-inner">
+    <p class="org">مديرية الزراعة بالدقهلية &nbsp;•&nbsp; الإدارة الزراعية بالمنصورة</p>
+    <h1>بيان مساحات الأحواض</h1>
+    <p class="sub">البنية المعلوماتية المكانية — بيان الجمعيات الزراعية</p>
+  </div>
+</header>
+
+<nav class="tabs" role="tablist" aria-label="أقسام التطبيق">
+  <button id="tab-form" class="tab active" role="tab" aria-selected="true">إدخال البيانات</button>
+  <button id="tab-admin" class="tab" role="tab" aria-selected="false">الإدارة والتصدير</button>
+</nav>
+
+<main>
+  <!-- ============ FORM ============ -->
+  <section id="view-form" class="view">
+    <div class="card intro">
+      <p>اختار الجمعية الخاصة بك، واكتب اسم رئيس الجمعية، ثم املأ مساحة كل حوض بالفدان والقيراط والسهم، واضغط <strong>حفظ بيانات الجمعية</strong>.</p>
+      <p class="hint">24 سهم = 1 قيراط &nbsp;•&nbsp; 24 قيراط = 1 فدان — لو كتبت رقم أكبر، هيتحوّل تلقائيًا للوحدة الأكبر.</p>
+    </div>
+
+    <div class="card">
+      <label class="field-label" for="assoc-search">ابحث عن الجمعية</label>
+      <input id="assoc-search" type="search" placeholder="اكتب جزءًا من اسم الجمعية…" autocomplete="off" />
+      <label class="field-label" for="assoc-select">الجمعية <span class="req">*</span></label>
+      <select id="assoc-select">
+        <option value="">— اختار الجمعية —</option>
+      </select>
+      <p id="assoc-meta" class="meta"></p>
+
+      <label class="field-label" for="president">اسم رئيس الجمعية <span class="req">*</span></label>
+      <input id="president" type="text" placeholder="مثال: أحمد محمد علي" autocomplete="name" />
+      <p class="meta">نفس الاسم ممكن يتكرر لأكتر من جمعية، مفيش مشكلة.</p>
+    </div>
+
+    <div id="already-banner" class="card banner hidden"></div>
+
+    <div id="basins-wrap" class="hidden">
+      <div class="summary card">
+        <div>
+          <span class="summary-label">الأحواض المعبأة</span>
+          <strong id="filled-count">0 / 0</strong>
+        </div>
+        <div>
+          <span class="summary-label">إجمالي مساحة الجمعية</span>
+          <strong id="assoc-total">0 فدان، 0 قيراط، 0 سهم</strong>
+        </div>
+      </div>
+      <div id="basins-list"></div>
+      <button id="save-btn" class="btn-primary" type="button">حفظ بيانات الجمعية</button>
+      <p id="save-msg" class="save-msg" role="status"></p>
+      <p class="meta center">الحفظ بيستبدل أي بيانات سابقة لنفس الجمعية بآخر إدخال.</p>
+    </div>
+  </section>
+
+  <!-- ============ ADMIN ============ -->
+  <section id="view-admin" class="view hidden">
+    <div class="card">
+      <div class="admin-stats">
+        <div class="stat"><strong id="stat-done">–</strong><span>جمعية أدخلت</span></div>
+        <div class="stat"><strong id="stat-pending">–</strong><span>جمعية لم تدخل</span></div>
+        <div class="stat"><strong id="stat-basins">–</strong><span>حوض معبأ</span></div>
+      </div>
+      <button id="refresh-btn" class="btn-secondary" type="button">تحديث القائمة</button>
+    </div>
+
+    <div class="card export-card">
+      <h2>تصدير ملف الإكسيل</h2>
+      <p>الملف المصدَّر بنفس تصميم الملف الأصلي تمامًا (نفس الترويسة والأعمدة والترتيب وصف الجملة وصف التوقيعات)، مع ملء أعمدة السهم والقيراط والفدان من البيانات المدخلة فقط، وبدون أي أعمدة أو بيانات إضافية.</p>
+      <label class="check">
+        <input type="checkbox" id="total-toggle" checked />
+        <span>حساب صف «الجملة» كمجموع كل الجمعيات (فدان / قيراط / سهم)</span>
+      </label>
+      <p class="meta">لو شلت العلامة دي، صف الجملة هيطلع فاضي زي الملف الأصلي بالظبط.</p>
+      <button id="export-btn" class="btn-primary" type="button">تحميل ملف الإكسيل</button>
+      <p id="export-msg" class="save-msg" role="status"></p>
+    </div>
+
+    <div id="admin-list"></div>
+    <p id="admin-msg" class="save-msg" role="status"></p>
+  </section>
+</main>
+
+<footer>
+  <p>الإدارة الزراعية بالمنصورة — مديرية الزراعة بالدقهلية</p>
+</footer>
+
+<script src="associations.js"></script>
+<script src="template.b64.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
