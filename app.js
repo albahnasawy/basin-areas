@@ -289,7 +289,11 @@
     }).then(function (r) {
       if (r.status === 200) {
         adminUnlocked = true;
-        try { sessionStorage.setItem("basin_admin", "1"); } catch (e) {}
+        try {
+          sessionStorage.setItem("basin_admin", "1");
+          // كلمة السر تفضل في ذاكرة التبويب بس (sessionStorage) لاستخدامها في إعادة الفتح، وتتمسح مع القفل أو قفل التبويب
+          sessionStorage.setItem("basin_admin_pw", pw);
+        } catch (e) {}
         $("admin-password").value = "";
         setMsg($("unlock-msg"), "", "");
         gateAdmin();
@@ -311,17 +315,59 @@
   });
   $("lock-btn").addEventListener("click", function () {
     adminUnlocked = false;
-    try { sessionStorage.removeItem("basin_admin"); } catch (e) {}
+    try { sessionStorage.removeItem("basin_admin"); sessionStorage.removeItem("basin_admin_pw"); } catch (e) {}
     gateAdmin();
   });
 
   /* ---------- admin ---------- */
   $("refresh-btn").addEventListener("click", function () { loadAdmin(true); });
 
+  $("admin-done-list").addEventListener("click", function (e) {
+    var btn = e.target && e.target.closest ? e.target.closest(".reopen-btn") : null;
+    if (!btn) return;
+    var code = btn.getAttribute("data-code");
+    var assoc = byCode[code];
+    if (!assoc) return;
+    if (!window.confirm("سيتم حذف إدخال جمعية " + assoc.name + " نهائيًا، وسيتمكن رئيسها من الإدخال من جديد. متابعة؟")) return;
+    var pw = "";
+    try { pw = sessionStorage.getItem("basin_admin_pw") || ""; } catch (err) {}
+    if (!pw) {
+      pw = window.prompt("اكتب كلمة سر الأدمن للتأكيد:") || "";
+      if (!pw) return;
+    }
+    btn.disabled = true;
+    setMsg($("admin-msg"), "جارٍ إعادة فتح الإدخال…", "");
+    fetch("/api/admin-reopen", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ password: pw, assoc_code: code })
+    }).then(function (r) {
+      if (r.status === 200) {
+        loadAdmin(true).then(function (ok) {
+          if (ok) setMsg($("admin-msg"), "تمت إعادة فتح إدخال جمعية " + assoc.name + " — يمكن لرئيسها الإدخال من جديد.", "ok");
+        });
+      } else if (r.status === 401) {
+        setMsg($("admin-msg"), "كلمة السر غلط — أعد فتح صفحة الأدمن من جديد.", "err");
+      } else if (r.status === 404) {
+        loadAdmin(true).then(function (ok) {
+          if (ok) setMsg($("admin-msg"), "الإدخال غير موجود أصلًا — تم تحديث القائمة.", "err");
+        });
+      } else if (r.status === 429) {
+        setMsg($("admin-msg"), "محاولات كتير — استنى دقيقة وحاول تاني.", "err");
+      } else if (r.status === 503) {
+        setMsg($("admin-msg"), "إعادة الفتح لسه ما اتظبطتش في Vercel — ضيف ADMIN_PASSWORD و SUPABASE_SERVICE_ROLE_KEY من الإعدادات.", "err");
+      } else {
+        setMsg($("admin-msg"), "تعذّر إعادة الفتح — حاول مرة أخرى.", "err");
+      }
+    }).catch(function () {
+      setMsg($("admin-msg"), "تعذّر إعادة الفتح — تأكد من الاتصال وحاول مرة أخرى.", "err");
+    }).finally(function () { btn.disabled = false; });
+  });
+
   function loadAdmin(force) {
-    if (!force && submissionsCache) { renderAdmin(submissionsCache); return; }
+    if (!force && submissionsCache) { renderAdmin(submissionsCache); return Promise.resolve(true); }
     setMsg($("admin-msg"), "جارٍ تحميل البيانات…", "");
-    fetch(SUPABASE_URL + "/rest/v1/" + TABLE +
+    return fetch(SUPABASE_URL + "/rest/v1/" + TABLE +
       "?select=assoc_code,assoc_name,president_name,filled_count,updated_at,basins&order=updated_at.desc", {
       headers: supabaseHeaders()
     }).then(function (r) {
@@ -331,10 +377,12 @@
       submissionsCache = rows || [];
       renderAdmin(submissionsCache);
       setMsg($("admin-msg"), "", "");
+      return true;
     }).catch(function () {
       submissionsCache = [];
       renderAdmin([]);
       setMsg($("admin-msg"), "تعذّر تحميل البيانات — تأكد أن جدول basin_submissions موجود في Supabase (ملف supabase.sql)، وأن الاتصال بالإنترنت يعمل.", "err");
+      return false;
     });
   }
 
@@ -369,7 +417,8 @@
         }).join("");
         div.innerHTML = '<div class="row1"><span class="name"></span><span class="badge done">أدخلت ✓</span></div>' +
           '<p class="detail">رئيس الجمعية: <strong></strong> &nbsp;•&nbsp; التاريخ: <strong>' + fmtDate(sub.updated_at) + '</strong><br>الأحواض المعبأة: <strong>' + (sub.filled_count || 0) + ' / ' + a.basins.length + '</strong></p>' +
-          (filledHtml ? '<details class="basin-values"><summary>عرض المساحات المدخلة</summary>' + filledHtml + '</details>' : "");
+          (filledHtml ? '<details class="basin-values"><summary>عرض المساحات المدخلة</summary>' + filledHtml + '</details>' : "") +
+          '<button class="reopen-btn" type="button" data-code="' + a.code + '">إعادة فتح الإدخال</button>';
         div.querySelector(".name").textContent = a.name;
         div.querySelectorAll(".detail strong")[0].textContent = sub.president_name || "";
         doneList.appendChild(div);
