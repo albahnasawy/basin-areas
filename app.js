@@ -332,23 +332,30 @@
     $("stat-done").textContent = done + " / 68";
     $("stat-pending").textContent = (68 - done);
     $("stat-basins").textContent = basinsFilled + " / 1088";
+    $("admin-done-count").textContent = done;
+    $("admin-pending-count").textContent = (68 - done);
 
-    var list = $("admin-list");
-    list.innerHTML = "";
+    var doneList = $("admin-done-list"), pendingList = $("admin-pending-list");
+    doneList.innerHTML = ""; pendingList.innerHTML = "";
     ASSOCIATIONS.forEach(function (a) {
       var sub = map[a.code];
       var div = document.createElement("div");
       div.className = "admin-item";
-      var head = '<div class="row1"><span class="name"></span>' +
-        (sub ? '<span class="badge done">أدخلت ✓</span>' : '<span class="badge missing">لم تدخل بعد</span>') + "</div>";
-      var detail = sub
-        ? 'رئيس الجمعية: <strong></strong> &nbsp;•&nbsp; التاريخ: <strong>' + fmtDate(sub.updated_at) + '</strong><br>الأحواض المعبأة: <strong>' + (sub.filled_count || 0) + ' / ' + a.basins.length + '</strong>'
-        : 'عدد الأحواض: <strong>' + a.basins.length + '</strong> &nbsp;•&nbsp; كود الجمعية: <strong>' + a.code + '</strong>';
-      div.innerHTML = head + '<p class="detail">' + detail + "</p>";
-      div.querySelector(".name").textContent = a.name;
-      if (sub) div.querySelectorAll(".detail strong")[0].textContent = sub.president_name || "";
-      list.appendChild(div);
+      if (sub) {
+        div.innerHTML = '<div class="row1"><span class="name"></span><span class="badge done">أدخلت ✓</span></div>' +
+          '<p class="detail">رئيس الجمعية: <strong></strong> &nbsp;•&nbsp; التاريخ: <strong>' + fmtDate(sub.updated_at) + '</strong><br>الأحواض المعبأة: <strong>' + (sub.filled_count || 0) + ' / ' + a.basins.length + '</strong></p>';
+        div.querySelector(".name").textContent = a.name;
+        div.querySelectorAll(".detail strong")[0].textContent = sub.president_name || "";
+        doneList.appendChild(div);
+      } else {
+        div.innerHTML = '<div class="row1"><span class="name"></span><span class="badge missing">لم تدخل بعد</span></div>' +
+          '<p class="detail">عدد الأحواض: <strong>' + a.basins.length + '</strong> &nbsp;•&nbsp; كود الجمعية: <strong>' + a.code + '</strong></p>';
+        div.querySelector(".name").textContent = a.name;
+        pendingList.appendChild(div);
+      }
     });
+    $("admin-done-empty").classList.toggle("hidden", done > 0);
+    $("admin-pending-empty").classList.toggle("hidden", (68 - done) > 0);
   }
 
   /* ---------- Excel export (same template, values only) ---------- */
