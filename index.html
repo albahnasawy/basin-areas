@@ -99,7 +99,17 @@
       <p id="export-msg" class="save-msg" role="status"></p>
     </div>
 
-    <div id="admin-list"></div>
+    <div class="admin-section done-section">
+      <h2 class="section-title">الجمعيات التي أدخلت بياناتها <span id="admin-done-count" class="count-badge"></span></h2>
+      <div id="admin-done-list"></div>
+      <p id="admin-done-empty" class="meta hidden">لا توجد جمعيات أدخلت بياناتها بعد.</p>
+    </div>
+
+    <div class="admin-section pending-section">
+      <h2 class="section-title">الجمعيات التي لم تدخل بياناتها بعد <span id="admin-pending-count" class="count-badge"></span></h2>
+      <div id="admin-pending-list"></div>
+      <p id="admin-pending-empty" class="meta hidden">كل الجمعيات أدخلت بياناتها.</p>
+    </div>
     <p id="admin-msg" class="save-msg" role="status"></p>
     <button id="lock-btn" class="btn-secondary" type="button">قفل صفحة الأدمن</button>
     </div>
