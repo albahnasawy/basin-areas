@@ -48,6 +48,11 @@
       </div>
     </div>
 
+    <div id="edit-banner" class="card banner hidden">
+      <h2>تمت إعادة فتح الإدخال للتعديل</h2>
+      <p>البيانات السابقة معبأة في الفورم — عدّل ما تريد ثم اضغط <strong>حفظ بيانات الجمعية</strong>، وسيتم تحديث البيانات وقفل الجمعية من جديد.</p>
+    </div>
+
     <div id="locked-card" class="card banner hidden">
       <h2>تم إدخال بيانات هذه الجمعية بالفعل</h2>
       <p>أدخلت بواسطة <strong id="locked-president"></strong> بتاريخ <strong id="locked-date"></strong>.</p>
@@ -103,6 +108,13 @@
       <p class="meta">لو شلت العلامة دي، صف الجملة هيطلع فاضي زي الملف الأصلي بالظبط.</p>
       <button id="export-btn" class="btn-primary" type="button">تحميل ملف الإكسيل</button>
       <p id="export-msg" class="save-msg" role="status"></p>
+    </div>
+
+    <div class="card export-card">
+      <h2>ملفات الإكسيل — كل 5 جمعيات</h2>
+      <p>كلما اكتملت 5 جمعيات، يتكون لها ملف إكسيل منفصل بنفس التصميم. الترتيب حسب تاريخ أول إدخال، وكل جمعية تظهر في ملف واحد فقط — مفيش تكرار بين الملفات.</p>
+      <div id="batch-list"></div>
+      <p id="batch-msg" class="save-msg" role="status"></p>
     </div>
 
     <div class="admin-section done-section">

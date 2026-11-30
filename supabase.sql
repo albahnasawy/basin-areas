@@ -11,6 +11,8 @@ create table if not exists public.basin_submissions (
   president_name text not null,
   basins jsonb not null default '[]'::jsonb,
   filled_count integer not null default 0,
+  -- مفتوحة للتعديل؟ (true بعد إعادة الفتح من الأدمن، false بعد الحفظ من جديد)
+  reopened boolean not null default false,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );

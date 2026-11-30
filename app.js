@@ -22,7 +22,8 @@
       saveBtn = $("save-btn"), saveMsg = $("save-msg"),
       presidentField = $("president-field"),
       lockedCard = $("locked-card"), lockedPresident = $("locked-president"),
-      lockedDate = $("locked-date"), reopenLink = $("reopen-link");
+      lockedDate = $("locked-date"), reopenLink = $("reopen-link"),
+      editBanner = $("edit-banner");
 
   var currentAssoc = null;      // association object
   var values = {};              // basinCode -> {f,q,s}
@@ -108,11 +109,13 @@
       assocMeta.textContent = "";
       basinsWrap.classList.add("hidden");
       lockedCard.classList.add("hidden");
+      editBanner.classList.add("hidden");
       presidentField.classList.remove("hidden");
       return;
     }
     assocMeta.textContent = "كود الجمعية: " + currentAssoc.code + " — عدد الأحواض: " + currentAssoc.basins.length;
     lockedCard.classList.add("hidden");
+    editBanner.classList.add("hidden");
     presidentField.classList.remove("hidden");
     renderBasins();
     basinsWrap.classList.remove("hidden");
@@ -125,8 +128,19 @@
       headers: supabaseHeaders()
     }).then(function (r) { return r.json(); })
     .then(function (rows) {
-      if (!rows || !rows.length) { lockedCard.classList.add("hidden"); return; }
+      if (!rows || !rows.length) { lockedCard.classList.add("hidden"); editBanner.classList.add("hidden"); return; }
       existingSubmission = rows[0];
+      if (existingSubmission.reopened) {
+        // مفتوحة للتعديل: عبّئ القيم السابقة واسم الرئيس واعرض الفورم
+        (existingSubmission.basins || []).forEach(function (b) {
+          values[b.code] = normalize({ f: b.f, q: b.q, s: b.s });
+        });
+        presidentInput.value = existingSubmission.president_name || "";
+        editBanner.classList.remove("hidden");
+        lockedCard.classList.add("hidden");
+        renderBasins();
+        return;
+      }
       // قفل: لا قيم ولا تعديل — إشعار بالمدخِل والتاريخ فقط + زر طلب إعادة فتح
       lockedPresident.textContent = existingSubmission.president_name || "";
       lockedDate.textContent = fmtDate(existingSubmission.updated_at);
@@ -135,6 +149,7 @@
       reopenLink.href = "https://wa.me/201000823808?text=" + encodeURIComponent(msg);
       presidentField.classList.add("hidden");
       basinsWrap.classList.add("hidden");
+      editBanner.classList.add("hidden");
       lockedCard.classList.remove("hidden");
     })
     .catch(function () { /* لو الجدول لسه ما اتعملش، الفورم يشتغل عادي والخطأ يظهر عند الحفظ */ });
@@ -208,7 +223,7 @@
   /* ---------- save ---------- */
   saveBtn.addEventListener("click", function () {
     if (!currentAssoc) { setMsg(saveMsg, "اختار الجمعية أولًا.", "err"); return; }
-    if (existingSubmission) { setMsg(saveMsg, "تم إدخال بيانات هذه الجمعية بالفعل — اطلب إعادة الفتح من الإدارة للتعديل.", "err"); return; }
+    if (existingSubmission && !existingSubmission.reopened) { setMsg(saveMsg, "تم إدخال بيانات هذه الجمعية بالفعل — اطلب إعادة الفتح من الإدارة للتعديل.", "err"); return; }
     var president = presidentInput.value.trim();
     if (!president) {
       setMsg(saveMsg, "اكتب اسم رئيس الجمعية قبل الحفظ.", "err");
@@ -233,6 +248,7 @@
       president_name: president,
       basins: basins,
       filled_count: filled,
+      reopened: false, // الحفظ بعد التعديل يقفل الجمعية من جديد
       updated_at: new Date().toISOString()
     };
     fetch(SUPABASE_URL + "/rest/v1/" + TABLE + "?on_conflict=assoc_code", {
@@ -246,7 +262,8 @@
       submissionsCache = null;
       setMsg(saveMsg, "تم حفظ بيانات جمعية " + currentAssoc.name + " بنجاح — " + filled + " حوض معبأ من " + currentAssoc.basins.length + ".", "ok");
       // بعد الحفظ مباشرة الجمعية بتتقفل: إشعار بالمدخِل والتاريخ + زر طلب إعادة فتح
-      existingSubmission = { president_name: president, updated_at: payload.updated_at };
+      existingSubmission = { president_name: president, updated_at: payload.updated_at, reopened: false };
+      editBanner.classList.add("hidden");
       lockedPresident.textContent = president;
       lockedDate.textContent = fmtDate(payload.updated_at);
       reopenLink.href = "https://wa.me/201000823808?text=" + encodeURIComponent(
@@ -328,7 +345,7 @@
     var code = btn.getAttribute("data-code");
     var assoc = byCode[code];
     if (!assoc) return;
-    if (!window.confirm("سيتم حذف إدخال جمعية " + assoc.name + " نهائيًا، وسيتمكن رئيسها من الإدخال من جديد. متابعة؟")) return;
+    if (!window.confirm("سيتم إعادة فتح إدخال جمعية " + assoc.name + " للتعديل، وستظهر بياناتها السابقة في الفورم. متابعة؟")) return;
     var pw = "";
     try { pw = sessionStorage.getItem("basin_admin_pw") || ""; } catch (err) {}
     if (!pw) {
@@ -344,7 +361,7 @@
     }).then(function (r) {
       if (r.status === 200) {
         loadAdmin(true).then(function (ok) {
-          if (ok) setMsg($("admin-msg"), "تمت إعادة فتح إدخال جمعية " + assoc.name + " — يمكن لرئيسها الإدخال من جديد.", "ok");
+          if (ok) setMsg($("admin-msg"), "تمت إعادة فتح إدخال جمعية " + assoc.name + " — بياناتها السابقة ستظهر في الفورم للتعديل.", "ok");
         });
       } else if (r.status === 401) {
         setMsg($("admin-msg"), "كلمة السر غلط — أعد فتح صفحة الأدمن من جديد.", "err");
@@ -355,7 +372,12 @@
       } else if (r.status === 429) {
         setMsg($("admin-msg"), "محاولات كتير — استنى دقيقة وحاول تاني.", "err");
       } else if (r.status === 503) {
-        setMsg($("admin-msg"), "إعادة الفتح لسه ما اتظبطتش في Vercel — ضيف ADMIN_PASSWORD و SUPABASE_SERVICE_ROLE_KEY من الإعدادات.", "err");
+        setMsg($("admin-msg"), "إعادة الفتح لسه ما اتظبطتش في Vercel — ضيف ADMIN_PASSWORD من الإعدادات.", "err");
+      } else if (r.status === 502) {
+        r.json().then(function (j) {
+          if (j && j.error === "RPC_NOT_FOUND") setMsg($("admin-msg"), "دالة إعادة الفتح لسه ما اتنفذتش في Supabase — شغّل ملف supabase-reopen.sql في SQL Editor.", "err");
+          else setMsg($("admin-msg"), "تعذّر إعادة الفتح — حاول مرة أخرى.", "err");
+        }).catch(function () { setMsg($("admin-msg"), "تعذّر إعادة الفتح — حاول مرة أخرى.", "err"); });
       } else {
         setMsg($("admin-msg"), "تعذّر إعادة الفتح — حاول مرة أخرى.", "err");
       }
@@ -368,7 +390,7 @@
     if (!force && submissionsCache) { renderAdmin(submissionsCache); return Promise.resolve(true); }
     setMsg($("admin-msg"), "جارٍ تحميل البيانات…", "");
     return fetch(SUPABASE_URL + "/rest/v1/" + TABLE +
-      "?select=assoc_code,assoc_name,president_name,filled_count,updated_at,basins&order=updated_at.desc", {
+      "?select=assoc_code,assoc_name,president_name,filled_count,updated_at,created_at,reopened,basins&order=updated_at.desc", {
       headers: supabaseHeaders()
     }).then(function (r) {
       if (!r.ok) throw new Error("HTTP " + r.status);
@@ -415,10 +437,16 @@
           return '<div class="bv-row"><span>' + escapeHtml(b.name || "") + '</span><strong>' +
             v.f + ' فدان، ' + v.q + ' قيراط، ' + v.s + ' سهم</strong></div>';
         }).join("");
-        div.innerHTML = '<div class="row1"><span class="name"></span><span class="badge done">أدخلت ✓</span></div>' +
+        var badgeHtml = sub.reopened
+          ? '<span class="badge reopened">أُعيد فتحها</span>'
+          : '<span class="badge done">أدخلت ✓</span>';
+        var reopenHtml = sub.reopened
+          ? '<p class="detail">الحالة: <strong>مفتوحة للتعديل — بانتظار الحفظ من رئيس الجمعية</strong></p>'
+          : '<button class="reopen-btn" type="button" data-code="' + a.code + '">إعادة فتح الإدخال</button>';
+        div.innerHTML = '<div class="row1"><span class="name"></span>' + badgeHtml + '</div>' +
           '<p class="detail">رئيس الجمعية: <strong></strong> &nbsp;•&nbsp; التاريخ: <strong>' + fmtDate(sub.updated_at) + '</strong><br>الأحواض المعبأة: <strong>' + (sub.filled_count || 0) + ' / ' + a.basins.length + '</strong></p>' +
           (filledHtml ? '<details class="basin-values"><summary>عرض المساحات المدخلة</summary>' + filledHtml + '</details>' : "") +
-          '<button class="reopen-btn" type="button" data-code="' + a.code + '">إعادة فتح الإدخال</button>';
+          reopenHtml;
         div.querySelector(".name").textContent = a.name;
         div.querySelectorAll(".detail strong")[0].textContent = sub.president_name || "";
         doneList.appendChild(div);
@@ -431,9 +459,107 @@
     });
     $("admin-done-empty").classList.toggle("hidden", done > 0);
     $("admin-pending-empty").classList.toggle("hidden", (68 - done) > 0);
+    renderBatches(rows);
   }
 
+  /* ---------- ملفات الإكسيل — كل 5 جمعيات ---------- */
+  var lastBatches = [];
+  function buildBatches(rows) {
+    // ترتيب زمني ثابت حسب أول إدخال (created_at) — إعادة الحفظ لا تغيّر المجموعة، وكل جمعية في ملف واحد فقط
+    var subs = (rows || []).filter(function (r) { return byCode[r.assoc_code]; });
+    subs.sort(function (x, y) {
+      return String(x.created_at || x.updated_at || "").localeCompare(String(y.created_at || y.updated_at || ""));
+    });
+    var batches = [];
+    for (var i = 0; i < subs.length; i += 5) batches.push(subs.slice(i, i + 5));
+    return batches;
+  }
+  function renderBatches(rows) {
+    lastBatches = buildBatches(rows);
+    var list = $("batch-list");
+    if (!list) return;
+    list.innerHTML = "";
+    if (!lastBatches.length) {
+      list.innerHTML = '<p class="empty">لا توجد جمعيات أدخلت بياناتها بعد — أول مجموعة تكتمل عند 5 جمعيات.</p>';
+      return;
+    }
+    lastBatches.forEach(function (batch, idx) {
+      var div = document.createElement("div");
+      div.className = "batch-item";
+      var names = batch.map(function (s) { return s.assoc_name || (byCode[s.assoc_code] && byCode[s.assoc_code].name) || ""; }).join("، ");
+      if (batch.length === 5) {
+        div.innerHTML = '<div><div class="b-name">المجموعة ' + (idx + 1) + ' — 5 جمعيات</div>' +
+          '<div class="b-names">' + escapeHtml(names) + '</div></div>' +
+          '<button class="batch-btn" type="button" data-batch="' + idx + '">تحميل الملف</button>';
+      } else {
+        div.innerHTML = '<div><div class="b-name">المجموعة التالية — ' + batch.length + ' / 5</div>' +
+          '<div class="b-names">' + escapeHtml(names) + '</div></div>' +
+          '<span class="b-wait">باقي ' + (5 - batch.length) + ' جمعيات لتكتمل</span>';
+      }
+      list.appendChild(div);
+    });
+  }
+  var batchListEl = $("batch-list");
+  if (batchListEl) batchListEl.addEventListener("click", function (e) {
+    var btn = e.target && e.target.closest ? e.target.closest(".batch-btn") : null;
+    if (!btn) return;
+    var idx = parseInt(btn.getAttribute("data-batch"), 10);
+    var batch = lastBatches[idx];
+    if (!batch) return;
+    btn.disabled = true;
+    setMsg($("batch-msg"), "جارٍ تجهيز ملف المجموعة…", "");
+    var needTotal = $("total-toggle").checked;
+    buildWorkbook(batch, needTotal).then(function (out) {
+      downloadWorkbook(out, "بيان_مساحات_المجموعة_" + (idx + 1) + ".xlsx");
+      setMsg($("batch-msg"), "تم تحميل ملف المجموعة " + (idx + 1) + " بنجاح.", "ok");
+    }).catch(function () {
+      setMsg($("batch-msg"), "تعذّر تجهيز الملف — تأكد من الاتصال بالإنترنت وحاول مرة أخرى.", "err");
+    }).finally(function () { btn.disabled = false; });
+  });
+
   /* ---------- Excel export (same template, values only) ---------- */
+  // بناء ملف إكسيل من القالب الأصلي لسجلات معينة (كل السجلات أو مجموعة واحدة)
+  function buildWorkbook(rows, needTotal) {
+    return loadExcelJs().then(function () {
+      if (!window.BASIN_TEMPLATE_B64) throw new Error("template");
+      var bin = atob(window.BASIN_TEMPLATE_B64);
+      var buf = new Uint8Array(bin.length);
+      for (var i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
+      return buf.buffer;
+    }).then(function (buf) {
+      return ExcelJS.Workbook ? new ExcelJS.Workbook().xlsx.load(buf) : null;
+    }).then(function (wb) {
+      var ws = wb.getWorksheet(1);
+      var totalS = 0, totalQ = 0, totalF = 0;
+      rows.forEach(function (sub) {
+        (sub.basins || []).forEach(function (b) {
+          var v = normalize({ f: b.f, q: b.q, s: b.s });
+          if (!b.row) return;
+          ws.getCell(b.row, 7).value = v.s || null; // س = سهم
+          ws.getCell(b.row, 8).value = v.q || null; // ط = قيراط
+          ws.getCell(b.row, 9).value = v.f || null; // ف = فدان
+          totalS += v.s; totalQ += v.q; totalF += v.f;
+        });
+      });
+      if (needTotal) {
+        var t = normalize({ f: totalF, q: totalQ, s: totalS });
+        ws.getCell(1097, 7).value = t.s || null;
+        ws.getCell(1097, 8).value = t.q || null;
+        ws.getCell(1097, 9).value = t.f || null;
+      }
+      return wb.xlsx.writeBuffer();
+    });
+  }
+  function downloadWorkbook(out, filename) {
+    var blob = new Blob([out], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  }
+
   $("export-btn").addEventListener("click", function () {
     var btn = $("export-btn");
     btn.disabled = true;
@@ -441,42 +567,8 @@
     var needTotal = $("total-toggle").checked;
 
     function doExport(rows) {
-      loadExcelJs().then(function () {
-        if (!window.BASIN_TEMPLATE_B64) throw new Error("template");
-        var bin = atob(window.BASIN_TEMPLATE_B64);
-        var buf = new Uint8Array(bin.length);
-        for (var i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
-        return buf.buffer;
-      }).then(function (buf) {
-        return ExcelJS.Workbook ? new ExcelJS.Workbook().xlsx.load(buf) : null;
-      }).then(function (wb) {
-        var ws = wb.getWorksheet(1);
-        var totalS = 0, totalQ = 0, totalF = 0;
-        rows.forEach(function (sub) {
-          (sub.basins || []).forEach(function (b) {
-            var v = normalize({ f: b.f, q: b.q, s: b.s });
-            if (!b.row) return;
-            ws.getCell(b.row, 7).value = v.s || null; // س = سهم
-            ws.getCell(b.row, 8).value = v.q || null; // ط = قيراط
-            ws.getCell(b.row, 9).value = v.f || null; // ف = فدان
-            totalS += v.s; totalQ += v.q; totalF += v.f;
-          });
-        });
-        if (needTotal) {
-          var t = normalize({ f: totalF, q: totalQ, s: totalS });
-          ws.getCell(1097, 7).value = t.s || null;
-          ws.getCell(1097, 8).value = t.q || null;
-          ws.getCell(1097, 9).value = t.f || null;
-        }
-        return wb.xlsx.writeBuffer();
-      }).then(function (out) {
-        var blob = new Blob([out], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
-        var a = document.createElement("a");
-        a.href = URL.createObjectURL(blob);
-        a.download = "بيان_الجمعيات_الزراعية_مساحات.xlsx";
-        document.body.appendChild(a);
-        a.click();
-        setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+      buildWorkbook(rows, needTotal).then(function (out) {
+        downloadWorkbook(out, "بيان_الجمعيات_الزراعية_مساحات.xlsx");
         setMsg($("export-msg"), "تم تحميل ملف الإكسيل بنجاح.", "ok");
       }).catch(function () {
         setMsg($("export-msg"), "تعذّر تجهيز الملف — تأكد من الاتصال بالإنترنت وحاول مرة أخرى.", "err");
