@@ -145,7 +145,7 @@
       lockedPresident.textContent = existingSubmission.president_name || "";
       lockedDate.textContent = fmtDate(existingSubmission.updated_at);
       var msg = "طلب إعادة فتح إدخال بيانات جمعية " + currentAssoc.name + " (كود " + currentAssoc.code + ") للتعديل." +
-        (existingSubmission.president_name ? " رئيس الجمعية: " + existingSubmission.president_name + "." : "");
+        (existingSubmission.president_name ? " رئيس المكتب الزراعي: " + existingSubmission.president_name + "." : "");
       reopenLink.href = "https://wa.me/201000823808?text=" + encodeURIComponent(msg);
       presidentField.classList.add("hidden");
       basinsWrap.classList.add("hidden");
@@ -226,7 +226,7 @@
     if (existingSubmission && !existingSubmission.reopened) { setMsg(saveMsg, "تم إدخال بيانات هذه الجمعية بالفعل — اطلب إعادة الفتح من الإدارة للتعديل.", "err"); return; }
     var president = presidentInput.value.trim();
     if (!president) {
-      setMsg(saveMsg, "اكتب اسم رئيس الجمعية قبل الحفظ.", "err");
+      setMsg(saveMsg, "اكتب اسم رئيس المكتب الزراعي قبل الحفظ.", "err");
       presidentInput.focus();
       return;
     }
@@ -267,7 +267,7 @@
       lockedPresident.textContent = president;
       lockedDate.textContent = fmtDate(payload.updated_at);
       reopenLink.href = "https://wa.me/201000823808?text=" + encodeURIComponent(
-        "طلب إعادة فتح إدخال بيانات جمعية " + currentAssoc.name + " (كود " + currentAssoc.code + ") للتعديل. رئيس الجمعية: " + president + ".");
+        "طلب إعادة فتح إدخال بيانات جمعية " + currentAssoc.name + " (كود " + currentAssoc.code + ") للتعديل. رئيس المكتب الزراعي: " + president + ".");
       presidentField.classList.add("hidden");
       basinsWrap.classList.add("hidden");
       lockedCard.classList.remove("hidden");
@@ -441,10 +441,10 @@
           ? '<span class="badge reopened">أُعيد فتحها</span>'
           : '<span class="badge done">أدخلت ✓</span>';
         var reopenHtml = sub.reopened
-          ? '<p class="detail">الحالة: <strong>مفتوحة للتعديل — بانتظار الحفظ من رئيس الجمعية</strong></p>'
+          ? '<p class="detail">الحالة: <strong>مفتوحة للتعديل — بانتظار الحفظ من رئيس المكتب الزراعي</strong></p>'
           : '<button class="reopen-btn" type="button" data-code="' + a.code + '">إعادة فتح الإدخال</button>';
         div.innerHTML = '<div class="row1"><span class="name"></span>' + badgeHtml + '</div>' +
-          '<p class="detail">رئيس الجمعية: <strong></strong> &nbsp;•&nbsp; التاريخ: <strong>' + fmtDate(sub.updated_at) + '</strong><br>الأحواض المعبأة: <strong>' + (sub.filled_count || 0) + ' / ' + a.basins.length + '</strong></p>' +
+          '<p class="detail">رئيس المكتب الزراعي: <strong></strong> &nbsp;•&nbsp; التاريخ: <strong>' + fmtDate(sub.updated_at) + '</strong><br>الأحواض المعبأة: <strong>' + (sub.filled_count || 0) + ' / ' + a.basins.length + '</strong></p>' +
           (filledHtml ? '<details class="basin-values"><summary>عرض المساحات المدخلة</summary>' + filledHtml + '</details>' : "") +
           reopenHtml;
         div.querySelector(".name").textContent = a.name;
