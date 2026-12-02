@@ -509,7 +509,7 @@
     btn.disabled = true;
     setMsg($("batch-msg"), "جارٍ تجهيز ملف المجموعة…", "");
     var needTotal = $("total-toggle").checked;
-    buildWorkbook(batch, needTotal).then(function (out) {
+    buildBatchWorkbook(batch, needTotal).then(function (out) {
       downloadWorkbook(out, "بيان_مساحات_المجموعة_" + (idx + 1) + ".xlsx");
       setMsg($("batch-msg"), "تم تحميل ملف المجموعة " + (idx + 1) + " بنجاح.", "ok");
     }).catch(function () {
@@ -547,6 +547,83 @@
         ws.getCell(1097, 8).value = t.q || null;
         ws.getCell(1097, 9).value = t.f || null;
       }
+      return wb.xlsx.writeBuffer();
+    });
+  }
+  // بناء ملف مستقل لمجموعة واحدة: نفس تصميم القالب (الترويسة + الأعمدة + صف الجملة + التوقيعات)
+  // لكن صفوفه هي أحواض جمعيات المجموعة فقط — لا صفوف لأي جمعية أخرى إطلاقًا.
+  function buildBatchWorkbook(rows, needTotal) {
+    return loadExcelJs().then(function () {
+      if (!window.BASIN_TEMPLATE_B64) throw new Error("template");
+      var bin = atob(window.BASIN_TEMPLATE_B64);
+      var buf = new Uint8Array(bin.length);
+      for (var i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
+      return buf.buffer;
+    }).then(function (buf) {
+      return ExcelJS.Workbook ? new ExcelJS.Workbook().xlsx.load(buf) : null;
+    }).then(function (wb0) {
+      var ws0 = wb0.getWorksheet(1);
+      var wb = new ExcelJS.Workbook();
+      var ws = wb.addWorksheet(ws0.name);
+      // عرض الأعمدة + اتجاه RTL + إعدادات الصفحة من القالب
+      ws0.columns.forEach(function (c, i) { ws.getColumn(i + 1).width = c.width; });
+      try { ws.views = JSON.parse(JSON.stringify(ws0.views || [])); } catch (e) {}
+      try { ws.pageSetup = JSON.parse(JSON.stringify(ws0.pageSetup || {})); } catch (e) {}
+
+      function copyStyle(dst, src) {
+        if (!src || !src.style) return;
+        try { dst.style = JSON.parse(JSON.stringify(src.style)); } catch (e) {}
+      }
+      function copyRow(dstRowNum, srcRowNum, values) {
+        var srcRow = ws0.getRow(srcRowNum);
+        var dstRow = ws.getRow(dstRowNum);
+        if (srcRow.height) dstRow.height = srcRow.height;
+        for (var c = 1; c <= 9; c++) {
+          var cell = dstRow.getCell(c);
+          cell.value = values ? values[c - 1] : srcRow.getCell(c).value;
+          copyStyle(cell, srcRow.getCell(c));
+        }
+        return dstRow;
+      }
+      function parseRange(r) {
+        var m = /^([A-Z]+)(\d+):([A-Z]+)(\d+)$/.exec(r);
+        return m ? { c1: m[1], r1: parseInt(m[2], 10), c2: m[3], r2: parseInt(m[4], 10) } : null;
+      }
+      // الترويسة (صفوف 1..8) كما هي + الدمج الواقع داخلها
+      for (var r = 1; r <= 8; r++) copyRow(r, r);
+      (ws0.model.merges || []).forEach(function (rng) {
+        var p = parseRange(rng);
+        if (p && p.r1 >= 1 && p.r2 <= 8) ws.mergeCells(p.c1 + p.r1 + ":" + p.c2 + p.r2);
+      });
+      // صفوف أحواض المجموعة فقط، بنفس ترتيب القالب، وترقيم م متسلسل 1..N
+      var totalS = 0, totalQ = 0, totalF = 0, seq = 0;
+      rows.forEach(function (sub) {
+        (sub.basins || []).forEach(function (b) {
+          if (!b.row) return;
+          var v = normalize({ f: b.f, q: b.q, s: b.s });
+          seq++;
+          var srcRow = ws0.getRow(b.row);
+          var vals = [];
+          for (var c = 1; c <= 9; c++) vals.push(srcRow.getCell(c).value);
+          vals[0] = seq; // م متسلسل في البيان المستقل
+          vals[6] = v.s || null;
+          vals[7] = v.q || null;
+          vals[8] = v.f || null;
+          copyRow(8 + seq, b.row, vals);
+          totalS += v.s; totalQ += v.q; totalF += v.f;
+        });
+      });
+      // صف الجملة (مجموع المجموعة فقط) + صف التوقيعات
+      var totalRowNum = 8 + seq + 1;
+      var t = normalize({ f: totalF, q: totalQ, s: totalS });
+      var totalVals = [];
+      for (var c = 1; c <= 9; c++) totalVals.push(ws0.getRow(1097).getCell(c).value);
+      if (needTotal) { totalVals[6] = t.s || null; totalVals[7] = t.q || null; totalVals[8] = t.f || null; }
+      copyRow(totalRowNum, 1097, totalVals);
+      ws.mergeCells("A" + totalRowNum + ":D" + totalRowNum);
+      var sigRowNum = totalRowNum + 1;
+      copyRow(sigRowNum, 1098);
+      ws.mergeCells("G" + sigRowNum + ":I" + sigRowNum);
       return wb.xlsx.writeBuffer();
     });
   }
