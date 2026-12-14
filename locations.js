@@ -22,12 +22,18 @@
   var existing = null;      // السجل المحفوظ للجمعية الحالية
   var points = {};          // basinCode -> {lat, lon, link, at}
 
-  function hdrs() {
-    return {
+  function hdrs(extra) {
+    var base = {
       "apikey": SUPABASE_KEY,
       "Authorization": "Bearer " + SUPABASE_KEY,
       "Content-Type": "application/json"
     };
+    if (extra) {
+      for (var k in extra) {
+        if (Object.prototype.hasOwnProperty.call(extra, k)) base[k] = extra[k];
+      }
+    }
+    return base;
   }
   function setMsg(el, text, kind) {
     if (!el) return;
