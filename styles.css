@@ -131,3 +131,17 @@ footer{text-align:center;color:var(--muted);font-size:14px;padding:0 16px 30px}
 @media (min-width:700px){
   .topbar h1{font-size:30px}
 }
+
+/* ---------- مواقع الأحواض (إضافة مستقلة) ---------- */
+.loc-chip{font-size:13px;padding:3px 10px;border-radius:999px;background:#f1efe6;color:var(--muted);white-space:nowrap}
+.loc-chip.ok{background:var(--green-soft);color:var(--green-dark)}
+.loc-gps{width:100%;min-height:46px;border:1.5px solid var(--green);background:var(--green-soft);
+  color:var(--green-dark);border-radius:12px;font-family:inherit;font-size:15px;font-weight:600;cursor:pointer}
+.loc-gps:disabled{opacity:.6}
+.tab{font-size:16px}
+.loc-item{padding:14px}
+.loc-top{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.loc-coords{font-variant-numeric:tabular-nums;margin:6px 0 0}
+.loc-actions{margin-top:10px}
+.loc-paste{width:100%;margin-top:8px;min-height:46px;padding:8px 12px;font-family:inherit;font-size:15px;
+  border:1.5px solid var(--border);border-radius:12px;background:#fff}
