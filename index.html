@@ -21,6 +21,7 @@
 
 <nav class="tabs" role="tablist" aria-label="أقسام التطبيق">
   <button id="tab-form" class="tab active" role="tab" aria-selected="true">إدخال البيانات</button>
+  <button id="tab-locations" class="tab" role="tab" aria-selected="false">إدخال المواقع</button>
   <button id="tab-admin" class="tab" role="tab" aria-selected="false">الإدارة والتصدير</button>
 </nav>
 
@@ -77,6 +78,51 @@
     <p id="save-msg" class="save-msg" role="status"></p>
   </section>
 
+
+  <!-- ============ LOCATIONS ============ -->
+  <section id="view-locations" class="view hidden">
+    <div class="card intro">
+      <p><strong>إدخال مواقع الأحواض.</strong> اختار الجمعية واكتب اسم رئيس المكتب الزراعي، وبعدين سجّل موقع كل حوض: افتح الحوض واضغط <strong>موقعي الحالي</strong> وانت واقف عليه، أو الصق لينك الخريطة.</p>
+      <p class="hint">دقة الموقع من الموبايل بين ٥ و٢٠ متر — كفاية لتحديد الحوض.</p>
+    </div>
+
+    <div class="card">
+      <label class="field-label" for="loc-search">ابحث عن الجمعية</label>
+      <input id="loc-search" type="search" placeholder="اكتب جزءًا من اسم الجمعية…" autocomplete="off" />
+      <label class="field-label" for="loc-select">الجمعية <span class="req">*</span></label>
+      <select id="loc-select">
+        <option value="">— اختار الجمعية —</option>
+      </select>
+      <p id="loc-meta" class="meta"></p>
+      <div id="loc-president-field">
+        <label class="field-label" for="loc-president">اسم رئيس المكتب الزراعي <span class="req">*</span></label>
+        <input id="loc-president" type="text" placeholder="مثال: أحمد محمد علي" autocomplete="name" />
+      </div>
+    </div>
+
+    <div id="loc-locked" class="card banner hidden">
+      <h2>تم إدخال مواقع هذه الجمعية بالفعل</h2>
+      <p>أدخلها <strong id="loc-locked-president"></strong> بتاريخ <strong id="loc-locked-date"></strong>.</p>
+      <p>لو فيه تعديل مطلوب، اطلب إعادة الفتح من الإدارة.</p>
+    </div>
+
+    <div id="loc-wrap" class="hidden">
+      <div class="summary card">
+        <div>
+          <span class="summary-label">الأحواض المسجلة</span>
+          <strong id="loc-filled" dir="ltr">0 / 0</strong>
+        </div>
+        <div>
+          <span class="summary-label">آخر تحديث</span>
+          <strong id="loc-updated">—</strong>
+        </div>
+      </div>
+      <div id="loc-list"></div>
+      <button id="loc-save" class="btn-primary" type="button">حفظ مواقع الجمعية</button>
+      <p id="loc-msg" class="save-msg" role="status"></p>
+    </div>
+  </section>
+
   <!-- ============ ADMIN ============ -->
   <section id="view-admin" class="view hidden">
     <div id="admin-lock" class="card">
@@ -117,6 +163,20 @@
       <p id="batch-msg" class="save-msg" role="status"></p>
     </div>
 
+    <div class="card export-card">
+      <h2>مواقع الأحواض</h2>
+      <p>من أدخل مواقع أحواضه ومن لم يدخل — وملف إكسيل للمواقع منفصل تمامًا عن ملف المساحات.</p>
+      <div class="admin-stats">
+        <div class="stat"><strong id="loc-stat-done">–</strong><span>جمعية أدخلت المواقع</span></div>
+        <div class="stat"><strong id="loc-stat-pending">–</strong><span>جمعية لم تدخل</span></div>
+        <div class="stat"><strong id="loc-stat-points">–</strong><span>حوض له موقع</span></div>
+      </div>
+      <button id="loc-refresh" class="btn-secondary" type="button">تحديث قائمة المواقع</button>
+      <button id="loc-export" class="btn-primary" type="button" style="margin-top:12px">تحميل ملف إكسيل المواقع</button>
+      <p id="loc-admin-msg" class="save-msg" role="status"></p>
+      <div id="loc-admin-list"></div>
+    </div>
+
     <div class="admin-section done-section">
       <h2 class="section-title">الجمعيات التي أدخلت بياناتها <span id="admin-done-count" class="count-badge"></span></h2>
       <div id="admin-done-list"></div>
@@ -141,5 +201,7 @@
 <script src="associations.js"></script>
 <script src="template.b64.js"></script>
 <script src="app.js"></script>
+<script src="locations.js"></script>
+<script src="locations-admin.js"></script>
 </body>
 </html>
