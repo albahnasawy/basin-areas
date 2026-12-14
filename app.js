@@ -71,14 +71,23 @@
   $("tab-admin").addEventListener("click", function () { showView("admin"); gateAdmin(); });
   function showView(which) {
     var isForm = which === "form";
+    var isAdmin = which === "admin";
+    var isLoc = which === "locations";
     $("view-form").classList.toggle("hidden", !isForm);
-    $("view-admin").classList.toggle("hidden", isForm);
+    $("view-admin").classList.toggle("hidden", !isAdmin);
+    var locView = $("view-locations");
+    if (locView) locView.classList.toggle("hidden", !isLoc);
     $("tab-form").classList.toggle("active", isForm);
-    $("tab-admin").classList.toggle("active", !isForm);
+    $("tab-admin").classList.toggle("active", isAdmin);
+    var locTab = $("tab-locations");
+    if (locTab) locTab.classList.toggle("active", isLoc);
     $("tab-form").setAttribute("aria-selected", isForm ? "true" : "false");
-    $("tab-admin").setAttribute("aria-selected", !isForm ? "true" : "false");
+    $("tab-admin").setAttribute("aria-selected", isAdmin ? "true" : "false");
+    if (locTab) locTab.setAttribute("aria-selected", isLoc ? "true" : "false");
+    window.__currentView = which;
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
+  window.__showView = showView;
 
   /* ---------- association select ---------- */
   // توحيد الحروف العربية في البحث: الهمزات ← ا، التاء المربوطة ← ه، الألف المقصورة ← ي، وحذف التشكيل
