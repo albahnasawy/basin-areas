@@ -1,0 +1,140 @@
+/* =======================================================================
+   خريطة الأحواض — صفحة مستقلة تمامًا. لا تلمس أي ملف أو نمط في التطبيق.
+   ======================================================================= */
+:root{
+  --green:#177245;
+  --green-dark:#0f5232;
+  --green-soft:#e6f2eb;
+  --bg:#f6f4ec;
+  --card:#ffffff;
+  --text:#1e2b25;
+  --muted:#6b7a71;
+  --border:#dfe5dd;
+  --radius:16px;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{
+  margin:0;
+  font-family:"Readex Pro",system-ui,-apple-system,"Segoe UI",sans-serif;
+  background:var(--bg);
+  color:var(--text);
+  font-size:16px;
+  line-height:1.6;
+  display:flex;
+  flex-direction:column;
+  height:100dvh;
+  overflow:hidden;
+}
+
+/* ---------- الشريط العلوي ---------- */
+.mapbar{
+  flex:0 0 auto;
+  background:linear-gradient(160deg,var(--green-dark),var(--green));
+  color:#fff;
+  padding:10px 14px calc(10px + env(safe-area-inset-top,0px));
+  padding-top:calc(10px + env(safe-area-inset-top,0px));
+  z-index:1000;
+}
+.mapbar-inner{display:flex;align-items:center;justify-content:space-between;gap:12px;max-width:960px;margin:0 auto}
+.mapbar h1{margin:0;font-size:19px;font-weight:700;line-height:1.3}
+#stats{margin:2px 0 0;font-size:13px;opacity:.9}
+.back{
+  flex:0 0 auto;color:#fff;text-decoration:none;
+  border:1px solid rgba(255,255,255,.55);border-radius:999px;
+  padding:7px 14px;font-size:14px;font-weight:600;background:rgba(255,255,255,.12);
+}
+
+/* ---------- الخريطة ---------- */
+#map{flex:1 1 auto;min-height:0;background:#e9e7dd;z-index:1}
+.leaflet-container{font-family:inherit}
+.leaflet-popup-content-wrapper{border-radius:14px}
+.leaflet-popup-content{margin:12px 14px;direction:rtl;text-align:right;font-size:15px;line-height:1.65}
+.pop-basin{font-weight:700;font-size:16px;display:block;margin-bottom:2px}
+.pop-assoc{color:var(--green-dark);font-weight:600;font-size:14px}
+.pop-coords{color:var(--muted);font-size:13px;margin-top:6px;font-variant-numeric:tabular-nums;direction:ltr;text-align:right}
+.leaflet-container .pop-link{display:inline-block;margin-top:8px;font-size:13.5px;font-weight:600;color:var(--green);text-decoration:none;border-bottom:1px solid rgba(23,114,69,.35)}
+
+/* ---------- لوحة الجمعيات ---------- */
+.sheet{
+  position:fixed;inset-inline:0;bottom:0;z-index:1200;
+  background:var(--card);
+  border-start-start-radius:18px;border-start-end-radius:18px;
+  box-shadow:0 -6px 24px rgba(20,53,42,.18);
+  max-height:74dvh;
+  display:flex;flex-direction:column;
+}
+.sheet-handle{
+  display:flex;align-items:center;justify-content:space-between;gap:10px;
+  width:100%;border:0;background:transparent;font-family:inherit;
+  font-size:16px;font-weight:700;color:var(--text);
+  padding:14px 18px;cursor:pointer;
+}
+.sheet-handle .count{color:var(--muted);font-weight:600;font-size:14px}
+.chev{color:var(--muted);transition:transform .18s ease;font-size:14px}
+.sheet.open .chev{transform:rotate(180deg)}
+.sheet-body{display:none;padding:0 14px calc(14px + env(safe-area-inset-bottom,0px));overflow:hidden;min-height:0}
+.sheet.open .sheet-body{display:flex;flex-direction:column}
+.sheet.open{overflow:hidden}
+
+#q{
+  flex:0 0 auto;
+  width:100%;min-height:48px;padding:10px 14px;font-family:inherit;font-size:16px;
+  border:1.5px solid var(--border);border-radius:12px;background:#fff;color:var(--text);
+}
+#q:focus{outline:3px solid rgba(23,114,69,.25);border-color:var(--green)}
+
+.legend{margin-top:12px;flex:1 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding-bottom:2px}
+.leg-item{
+  display:flex;align-items:center;gap:10px;width:100%;
+  border:1px solid var(--border);border-radius:12px;background:#fff;
+  padding:9px 12px;margin-bottom:7px;font-family:inherit;font-size:15px;
+  color:var(--text);text-align:right;cursor:pointer;
+}
+.leg-item:active{background:var(--green-soft)}
+.leg-item .dot{flex:0 0 auto;width:15px;height:15px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px rgba(20,53,42,.22)}
+.leg-item .leg-name{flex:1 1 auto;font-weight:600;line-height:1.45}
+.leg-item .leg-count{flex:0 0 auto;font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
+
+.results{margin-top:10px;flex:1 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain}
+.res-item{
+  display:block;width:100%;text-align:right;font-family:inherit;font-size:15px;
+  border:1px solid var(--border);border-radius:12px;background:#fff;
+  padding:9px 12px;margin-bottom:7px;cursor:pointer;color:var(--text);
+}
+.res-item .r-basin{font-weight:700;display:block}
+.res-item .r-assoc{font-size:13px;color:var(--muted)}
+.empty{color:var(--muted);font-size:14.5px;margin:6px 0 0}
+
+.sheet-actions{flex:0 0 auto;display:flex;gap:10px;margin-top:12px;padding-top:10px;border-top:1px solid var(--border)}
+.btn-kml,.btn-ghost{
+  flex:1;min-height:48px;border-radius:12px;font-family:inherit;font-size:15px;
+  font-weight:700;cursor:pointer;
+}
+.btn-kml{background:var(--green);border:1.5px solid var(--green);color:#fff}
+.btn-kml:disabled{opacity:.55;cursor:wait}
+.btn-ghost{background:#fff;border:1.5px solid var(--green);color:var(--green-dark)}
+.sheet-note{flex:0 0 auto;color:var(--muted);font-size:13px;margin:10px 0 0;line-height:1.6}
+
+/* ---------- شاشة التحميل ---------- */
+.loader{
+  position:fixed;inset:auto 50% 50% auto;transform:translate(50%,50%);
+  z-index:1500;background:rgba(15,82,50,.94);color:#fff;
+  padding:12px 20px;border-radius:999px;font-size:15px;font-weight:600;
+  box-shadow:0 6px 20px rgba(20,53,42,.3);
+}
+.loader.err{background:#b3261e;border-radius:14px;max-width:320px;text-align:center;line-height:1.6}
+.loader.hidden{display:none}
+
+/* ---------- شاشة كبيرة: اللوحة على الجانب ---------- */
+@media (min-width:900px){
+  .mapbar h1{font-size:21px}
+  .sheet{
+    inset-inline-start:auto;inset-inline-end:14px;bottom:14px;
+    width:370px;border-radius:16px;
+    max-height:calc(100dvh - 96px);
+  }
+  .sheet-handle{display:flex;cursor:default;padding:14px 18px 4px}
+  .sheet-handle .chev{display:none}
+  .sheet-body{display:flex;flex-direction:column;padding-top:6px}
+}
