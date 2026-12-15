@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<title>خريطة الأحواض — الإدارة الزراعية بالمنصورة</title>
+<meta name="description" content="خريطة تفاعلية لمواقع أحواض الجمعيات الزراعية — الإدارة الزراعية بالمنصورة، مديرية الزراعة بالدقهلية" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Readex+Pro:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<link rel="stylesheet" href="map.css" />
+</head>
+<body>
+<header class="mapbar">
+  <div class="mapbar-inner">
+    <div class="mapbar-text">
+      <h1>خريطة الأحواض</h1>
+      <p id="stats">بيحمّل المواقع…</p>
+    </div>
+    <a class="back" href="/">الفورم</a>
+  </div>
+</header>
+
+<div id="map" role="application" aria-label="خريطة مواقع الأحواض"></div>
+
+<div class="sheet" id="sheet">
+  <button class="sheet-handle" id="sheet-toggle" type="button" aria-expanded="false" aria-controls="sheet-body">
+    <span>الجمعيات والأحواض <span id="assoc-count" class="count"></span></span>
+    <span class="chev" aria-hidden="true">▾</span>
+  </button>
+  <div class="sheet-body" id="sheet-body">
+    <input id="q" type="search" placeholder="ابحث باسم الجمعية أو الحوض…" autocomplete="off" />
+    <div id="results" class="results" hidden></div>
+    <div id="legend" class="legend"></div>
+    <div class="sheet-actions">
+      <button id="kml-btn" class="btn-kml" type="button">تحميل ملف KML</button>
+      <button id="fit-btn" class="btn-ghost" type="button">عرض كل الأحواض</button>
+    </div>
+    <p class="sheet-note">ملف KML يفتح على Google Earth، أو ارفعه على mymaps.google.com عشان يظهر على جوجل مابس.</p>
+  </div>
+</div>
+
+<div id="loader" class="loader">بيحمّل المواقع…</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="map.js"></script>
+</body>
+</html>
